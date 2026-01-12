@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+package onetouch;
+
+option java_package = "com.onetouch.proto";
+option java_outer_classname = "SlamProtos";
+
+// SLAM tracking state
+enum SlamState {
+    SLAM_INITIALIZING = 0;
+    SLAM_TRACKING = 1;
+    SLAM_LOST = 2;
+    SLAM_RELOCALIZING = 3;
+    SLAM_ERROR = 4;
+}
+
+// 6-DOF Pose from SLAM
+message SlamPose {
+    string robot_id = 1;
+    int64 timestamp_ns = 2;  // Nanoseconds since epoch
+    
+    // Position (meters)
+    double x = 3;
+    double y = 4;
+    double z = 5;
+    
+    // Orientation (quaternion)
+    double qw = 6;
+    double qx = 7;
+    double qy = 8;
+    double qz = 9;
+    
+    // Velocity (m/s) - if available
+    float vx = 10;
+    float vy = 11;
+    float vz = 12;
+    
+    // Angular velocity (rad/s) - if available
+    float wx = 13;
+    float wy = 14;
+    float wz = 15;
+    
+    // Confidence/quality metrics
+    SlamState state = 16;
+    float confidence = 17;      // 0.0 to 1.0
+    uint32 tracked_features = 18;
+    uint32 map_points = 19;
+    
+    // Covariance diagonal (position uncertainty)
+    float cov_x = 20;
+    float cov_y = 21;
+    float cov_z = 22;
+}
+
+// SLAM system status
+message SlamStatus {
+    string robot_id = 1;
+    int64 timestamp = 2;
+    
+    SlamState state = 3;
+    bool is_running = 4;
+    
+    // Performance
+    float fps = 5;
+    float latency_ms = 6;
+    uint64 frames_processed = 7;
+    uint64 frames_dropped = 8;
+    
+    // Map info
+    uint32 total_keyframes = 9;
+    uint32 total_map_points = 10;
+    
+    // Camera info
+    string camera_model = 11;
+    uint32 image_width = 12;
+    uint32 image_height = 13;
+    
+    // Errors
+    string last_error = 14;
+}
+
+// Odometry from wheel encoders + IMU (for fusion with SLAM)
+message WheelOdometry {
+    string robot_id = 1;
+    int64 timestamp_ns = 2;
+    
+    double x = 3;
+    double y = 4;
+    double theta = 5;  // Heading in radians
+    
+    float linear_velocity = 6;
+    float angular_velocity = 7;
+}
+
+

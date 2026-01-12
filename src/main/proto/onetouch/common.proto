@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package onetouch;
+
+option java_package = "com.onetouch.proto";
+option java_outer_classname = "CommonProtos";
+option java_multiple_files = true;
+
+// 3D Vector (for acceleration, angular velocity, etc.)
+message Vector3 {
+    double x = 1;
+    double y = 2;
+    double z = 3;
+}
+
+// Quaternion for orientation
+message Quaternion {
+    double w = 1;
+    double x = 2;
+    double y = 3;
+    double z = 4;
+}
+
+// Euler angles (roll, pitch, yaw)
+message EulerAngles {
+    double roll = 1;    // Rotation around X axis (radians)
+    double pitch = 2;   // Rotation around Y axis (radians)
+    double yaw = 3;     // Rotation around Z axis (radians)
+}
+
+// 2D Pose (position + orientation)
+message Pose2D {
+    double x = 1;       // Meters
+    double y = 2;       // Meters
+    double theta = 3;   // Radians
+}
+
+// 3D Pose
+message Pose3D {
+    Vector3 position = 1;
+    Quaternion orientation = 2;
+}
+
+// Timestamp with nanosecond precision
+message Timestamp {
+    int64 seconds = 1;
+    int32 nanos = 2;
+}
+
+// Geographic coordinates
+message GeoPoint {
+    double latitude = 1;    // Degrees
+    double longitude = 2;   // Degrees
+    double altitude = 3;    // Meters above sea level
+}
+
+// Bounding box for detections
+message BoundingBox {
+    double x = 1;           // Top-left X (normalized 0-1)
+    double y = 2;           // Top-left Y (normalized 0-1)
+    double width = 3;       // Width (normalized 0-1)
+    double height = 4;      // Height (normalized 0-1)
+}
+
+// Generic key-value pair
+message KeyValue {
+    string key = 1;
+    string value = 2;
+}
+
+// Range of values
+message Range {
+    double min = 1;
+    double max = 2;
+}
+

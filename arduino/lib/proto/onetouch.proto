@@ -1,0 +1,293 @@
+// OneTouch Protocol Buffer definitions for embedded systems (nanopb)
+// Optimized for Pico W5100S with fixed-size allocations
+syntax = "proto3";
+
+package onetouch;
+
+// Import nanopb options
+import "nanopb.proto";
+
+// ============================================================
+// MESSAGE ENVELOPE - Wraps all messages for routing
+// ============================================================
+
+// Message type discriminator
+enum MessageType {
+    MSG_UNKNOWN = 0;
+    MSG_TELEMETRY = 1;      // Sensor data (PUB-SUB, lossy)
+    MSG_COMMAND = 2;        // Motor commands (PUSH-PULL, reliable)
+    MSG_EVENT = 3;          // State change notifications
+    MSG_REQUEST = 4;        // Request-reply request
+    MSG_RESPONSE = 5;       // Request-reply response
+    MSG_HEARTBEAT = 6;      // Node liveness signal
+    MSG_ERROR = 7;          // Error notification
+    MSG_DISCOVERY = 8;      // Peer discovery
+}
+
+// Compact envelope for embedded (64 bytes header max)
+message Envelope {
+    // 16-byte unique ID (hex encoded for simplicity on embedded)
+    string id = 1 [(nanopb).max_size = 33];
+    
+    // Unix timestamp in milliseconds
+    fixed64 timestamp = 2;
+    
+    // Source node identifier
+    string source = 3 [(nanopb).max_size = 32];
+    
+    // Topic for routing (e.g., "motor/telemetry")
+    string topic = 4 [(nanopb).max_size = 48];
+    
+    // Message type
+    MessageType type = 5;
+    
+    // Correlation ID for request-response
+    string correlation_id = 6 [(nanopb).max_size = 33];
+    
+    // Priority (0 = highest, 255 = lowest)
+    uint32 priority = 7;
+    
+    // Payload length (actual payload follows envelope)
+    uint32 payload_length = 8;
+}
+
+// ============================================================
+// MOTOR MESSAGES
+// ============================================================
+
+// Motor state enumeration
+enum MotorState {
+    MOTOR_UNKNOWN = 0;
+    MOTOR_DISABLED = 1;     // ODrive IDLE
+    MOTOR_IDLE = 2;         // Ready but not engaged
+    MOTOR_RUNNING = 3;      // CLOSED_LOOP_CONTROL
+    MOTOR_CALIBRATING = 4;  // Calibration in progress
+    MOTOR_ERROR = 5;        // Error state
+    MOTOR_ESTOP = 6;        // Emergency stop
+}
+
+// Control mode
+enum ControlMode {
+    MODE_DISABLED = 0;
+    MODE_VELOCITY = 1;
+    MODE_POSITION = 2;
+    MODE_TORQUE = 3;
+    MODE_DUTY_CYCLE = 4;
+}
+
+// Motor telemetry - Published at 20-100Hz via PUB/SUB
+// Size: ~56 bytes
+message MotorTelemetry {
+    // Motor identifier
+    string motor_id = 1 [(nanopb).max_size = 32];
+    
+    // Timestamp (millis since boot or absolute)
+    fixed64 timestamp = 2;
+    
+    // Velocity in turns/second
+    float velocity = 3;
+    
+    // Position in turns
+    float position = 4;
+    
+    // Torque in Nm (estimated)
+    float torque = 5;
+    
+    // Current draw in Amps
+    float current = 6;
+    
+    // FET temperature in Celsius
+    float temperature = 7;
+    
+    // Bus voltage
+    float bus_voltage = 8;
+    
+    // Motor state
+    MotorState state = 9;
+    
+    // Error flags (bitfield)
+    uint32 error_flags = 10;
+    
+    // Control mode
+    ControlMode control_mode = 11;
+    
+    // Sequence number for drop detection
+    fixed32 sequence = 12;
+}
+
+// Motor command types
+enum CommandType {
+    CMD_UNKNOWN = 0;
+    CMD_SET_VELOCITY = 1;
+    CMD_SET_POSITION = 2;
+    CMD_SET_TORQUE = 3;
+    CMD_SET_DUTY = 4;
+    CMD_STOP = 5;           // Coast/IDLE
+    CMD_HOLD = 6;           // Active brake
+    CMD_ESTOP = 7;          // Emergency stop
+    CMD_CLEAR_ERROR = 8;
+    CMD_CALIBRATE = 9;
+    CMD_HOME = 10;
+    CMD_SET_PID = 11;
+    CMD_GET_STATE = 12;
+    CMD_ENABLE_SAFETY = 13;
+    CMD_DISABLE_SAFETY = 14;
+    CMD_HEARTBEAT = 15;
+    CMD_PING = 16;
+    CMD_APPLY_CONFIG = 17;
+    CMD_SAVE_CONFIG = 18;
+    CMD_REBOOT = 19;
+}
+
+// Motor command - Sent via PUSH/PULL (reliable)
+// Size: ~48 bytes
+message MotorCommand {
+    // Unique command ID for idempotency
+    string command_id = 1 [(nanopb).max_size = 33];
+    
+    // Target motor
+    string motor_id = 2 [(nanopb).max_size = 32];
+    
+    // Command type
+    CommandType command_type = 3;
+    
+    // Target value (velocity, position, torque, etc.)
+    float target_value = 4;
+    
+    // Max velocity for position moves
+    float max_velocity = 5;
+    
+    // Max acceleration
+    float max_acceleration = 6;
+    
+    // Deadline (0 = no deadline, ms since epoch)
+    fixed64 deadline_ms = 7;
+    
+    // Priority (0 = highest)
+    uint32 priority = 8;
+}
+
+// Command response
+message CommandResponse {
+    // Correlation ID from command
+    string correlation_id = 1 [(nanopb).max_size = 33];
+    
+    // Success flag
+    bool success = 2;
+    
+    // Error code (0 = none)
+    uint32 error_code = 3;
+    
+    // Error message
+    string error_message = 4 [(nanopb).max_size = 64];
+    
+    // Optional result value
+    float result_value = 5;
+    
+    // Motor state after command
+    MotorState state = 6;
+}
+
+// ============================================================
+// SYSTEM MESSAGES
+// ============================================================
+
+// Node status
+enum NodeStatus {
+    NODE_UNKNOWN = 0;
+    NODE_STARTING = 1;
+    NODE_RUNNING = 2;
+    NODE_DEGRADED = 3;
+    NODE_STOPPING = 4;
+    NODE_ERROR = 5;
+}
+
+// Heartbeat message - Sent at 1-10Hz via PUB/SUB
+// Size: ~64 bytes
+message Heartbeat {
+    // Node identifier
+    string node_id = 1 [(nanopb).max_size = 32];
+    
+    // Timestamp
+    fixed64 timestamp = 2;
+    
+    // Uptime in milliseconds
+    fixed64 uptime_ms = 3;
+    
+    // Node status
+    NodeStatus status = 4;
+    
+    // Free heap memory
+    uint32 free_heap = 5;
+    
+    // Connected client count
+    uint32 client_count = 6;
+    
+    // Sequence number
+    fixed32 sequence = 7;
+    
+    // Safety system enabled
+    bool safety_enabled = 8;
+    
+    // Motor commands allowed
+    bool motor_allowed = 9;
+    
+    // Jetson heartbeat received
+    bool jetson_connected = 10;
+    
+    // ODrive connected
+    bool odrive_connected = 11;
+    
+    // Last commanded velocity
+    float commanded_velocity = 12;
+}
+
+// Discovery beacon - Sent via UDP multicast
+// Size: ~96 bytes
+message DiscoveryBeacon {
+    // Node identifier
+    string node_id = 1 [(nanopb).max_size = 32];
+    
+    // Service type
+    string service_type = 2 [(nanopb).max_size = 32];
+    
+    // IP address (v4)
+    fixed32 ip_address = 3;
+    
+    // Telemetry port (PUB)
+    uint32 telemetry_port = 4;
+    
+    // Command port (PULL)
+    uint32 command_port = 5;
+    
+    // Firmware version
+    string firmware_version = 6 [(nanopb).max_size = 16];
+    
+    // Capabilities flags
+    uint32 capabilities = 7;
+    
+    // ODrive connected
+    bool odrive_connected = 8;
+    
+    // Sequence number
+    fixed32 sequence = 9;
+}
+
+// Safety event notification
+message SafetyEvent {
+    // Event type
+    string event_type = 1 [(nanopb).max_size = 32];
+    
+    // Reason
+    string reason = 2 [(nanopb).max_size = 64];
+    
+    // Timestamp
+    fixed64 timestamp = 3;
+    
+    // Motor was stopped
+    bool motor_stopped = 4;
+    
+    // Previous velocity
+    float previous_velocity = 5;
+}
+

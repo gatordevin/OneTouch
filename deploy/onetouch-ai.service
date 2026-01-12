@@ -1,0 +1,22 @@
+[Unit]
+Description=OneTouch AI Vision Server
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=farmspace
+WorkingDirectory=/opt/onetouch
+ExecStart=/usr/bin/python3 scripts/ai_server.py --port 5570
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+# For CUDA/GPU access
+Environment=CUDA_VISIBLE_DEVICES=0
+Environment=LD_LIBRARY_PATH=/usr/local/cuda/lib64
+
+[Install]
+WantedBy=multi-user.target
+

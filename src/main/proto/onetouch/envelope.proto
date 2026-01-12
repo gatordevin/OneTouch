@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package onetouch;
+
+option java_package = "com.onetouch.proto";
+option java_outer_classname = "EnvelopeProtos";
+option java_multiple_files = true;
+
+// Core envelope that wraps all messages
+message Envelope {
+    // Unique message ID for idempotency (UUID)
+    string id = 1;
+    
+    // Unix timestamp in milliseconds
+    int64 timestamp = 2;
+    
+    // Source node identifier
+    string source = 3;
+    
+    // Topic/channel name for routing
+    string topic = 4;
+    
+    // Message type discriminator
+    MessageType type = 5;
+    
+    // Serialized payload (nested message bytes)
+    bytes payload = 6;
+    
+    // Custom metadata headers
+    map<string, string> headers = 7;
+    
+    // Correlation ID for request-response tracking
+    string correlation_id = 8;
+    
+    // Priority level (0 = highest)
+    int32 priority = 9;
+    
+    // Optional deadline (Unix ms, 0 = no deadline)
+    int64 deadline = 10;
+}
+
+enum MessageType {
+    UNKNOWN = 0;
+    TELEMETRY = 1;      // Sensor data, state updates (PUB-SUB)
+    COMMAND = 2;        // Motor commands, actions (PUSH-PULL)
+    EVENT = 3;          // State change notifications
+    REQUEST = 4;        // Request-reply request
+    RESPONSE = 5;       // Request-reply response
+    HEARTBEAT = 6;      // Node liveness signal
+    ERROR = 7;          // Error notification
+    DISCOVERY = 8;      // Peer discovery message
+}
+
+// Generic request wrapper
+message Request {
+    string correlation_id = 1;
+    string method = 2;
+    bytes args = 3;
+    int64 timeout_ms = 4;
+}
+
+// Generic response wrapper  
+message Response {
+    string correlation_id = 1;
+    bool success = 2;
+    string error_message = 3;
+    int32 error_code = 4;
+    bytes result = 5;
+}
+
+// Error details
+message Error {
+    int32 code = 1;
+    string message = 2;
+    string stack_trace = 3;
+    map<string, string> context = 4;
+}
+

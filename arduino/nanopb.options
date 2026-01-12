@@ -1,0 +1,42 @@
+# Nanopb options file for OneTouch proto compilation
+# This file configures size limits for embedded systems (Pico W5100S)
+#
+# Usage: nanopb_generator --options-file=arduino/nanopb.options arduino/lib/proto/onetouch.proto
+#
+# Format: message_name.field_name  max_size:N  or  type:FT_STATIC
+
+# ============================================================
+# Use static allocation everywhere (no malloc on embedded)
+# ============================================================
+*                                   type:FT_STATIC
+
+# ============================================================
+# Envelope (header for all messages)
+# ============================================================
+onetouch.Envelope.id                max_size:33
+onetouch.Envelope.source            max_size:32
+onetouch.Envelope.topic             max_size:48
+onetouch.Envelope.correlation_id    max_size:33
+
+# ============================================================
+# Motor Messages
+# ============================================================
+onetouch.MotorTelemetry.motor_id    max_size:32
+
+onetouch.MotorCommand.command_id    max_size:33
+onetouch.MotorCommand.motor_id      max_size:32
+
+onetouch.CommandResponse.correlation_id  max_size:33
+onetouch.CommandResponse.error_message   max_size:64
+
+# ============================================================
+# System Messages
+# ============================================================
+onetouch.Heartbeat.node_id          max_size:32
+
+onetouch.DiscoveryBeacon.node_id         max_size:32
+onetouch.DiscoveryBeacon.service_type    max_size:32
+onetouch.DiscoveryBeacon.firmware_version max_size:16
+
+onetouch.SafetyEvent.event_type     max_size:32
+onetouch.SafetyEvent.reason         max_size:64

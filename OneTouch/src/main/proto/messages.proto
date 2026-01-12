@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package onetouch;
+
+option java_package = "com.onetouch.proto";
+option java_outer_classname = "OneTouchProtos";
+
+// Generic envelope for all messages
+message Envelope {
+    string id = 1;              // UUID for idempotency
+    int64 timestamp = 2;        // Unix timestamp in milliseconds
+    string source = 3;          // Source node identifier
+    string topic = 4;           // Topic/channel name
+    MessageType type = 5;       // Message type discriminator
+    bytes payload = 6;          // Serialized payload
+}
+
+enum MessageType {
+    UNKNOWN = 0;
+    TELEMETRY = 1;      // Sensor data, state updates (PUB-SUB)
+    COMMAND = 2;        // Motor commands, actions (PUSH-PULL)
+    HEARTBEAT = 3;      // Node liveness signal
+    REQUEST = 4;        // Request-reply pattern
+    RESPONSE = 5;       // Response to request
+}
+
+// Telemetry message for sensor data
+message Telemetry {
+    string sensor_id = 1;
+    repeated double values = 2;
+    map<string, string> metadata = 3;
+}
+
+// Command message for task execution
+message Command {
+    string command_type = 1;
+    map<string, string> parameters = 2;
+    int32 priority = 3;
+    int64 deadline_ms = 4;      // Optional deadline
+}
+
+// Heartbeat for node health
+message Heartbeat {
+    string node_id = 1;
+    int64 uptime_ms = 2;
+    double cpu_usage = 3;
+    double memory_usage = 4;
+    repeated string active_subscriptions = 5;
+}
+
+// Request-Response wrapper
+message Request {
+    string correlation_id = 1;
+    string method = 2;
+    bytes args = 3;
+}
+
+message Response {
+    string correlation_id = 1;
+    bool success = 2;
+    string error = 3;
+    bytes result = 4;
+}
+

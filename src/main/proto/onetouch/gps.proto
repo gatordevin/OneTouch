@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+package onetouch;
+
+option java_package = "com.onetouch.proto";
+option java_outer_classname = "GpsProtos";
+
+/**
+ * GPS position in multiple coordinate frames.
+ */
+message GpsPosition {
+    string device_id = 1;
+    int64 timestamp = 2;
+    
+    // WGS84 coordinates
+    double latitude = 3;      // Degrees
+    double longitude = 4;     // Degrees
+    double altitude = 5;      // Meters above ellipsoid
+    
+    // ECEF coordinates (centimeters)
+    double ecef_x = 6;
+    double ecef_y = 7;
+    double ecef_z = 8;
+    
+    // ENU relative to base station (centimeters)
+    double enu_east = 9;
+    double enu_north = 10;
+    double enu_up = 11;
+    
+    // Accuracy estimates (centimeters)
+    float horizontal_accuracy = 12;
+    float vertical_accuracy = 13;
+    
+    // Velocity (mm/s)
+    int32 vel_north = 14;
+    int32 vel_east = 15;
+    int32 vel_down = 16;
+    float ground_speed = 17;   // m/s
+    
+    // Heading
+    float heading_motion = 18;  // Degrees
+    float heading_vehicle = 19; // Degrees
+    float heading_accuracy = 20;
+    
+    // Fix info
+    GpsFixType fix_type = 21;
+    int32 satellites_used = 22;
+    int32 satellites_visible = 23;
+    float pdop = 24;
+    
+    // RTK info
+    bool rtk_connected = 25;
+    int32 rtk_age = 26;         // Age of corrections in ms
+    int32 sats_with_corrections = 27;
+    float average_signal_strength = 28;  // dB-Hz
+}
+
+enum GpsFixType {
+    FIX_NONE = 0;
+    FIX_DEAD_RECKONING = 1;
+    FIX_2D = 2;
+    FIX_3D = 3;
+    FIX_3D_DGNSS = 4;
+    FIX_RTK_FLOAT = 5;
+    FIX_RTK_FIXED = 6;
+    FIX_TIME_ONLY = 7;
+}
+
+/**
+ * GPS satellite info for debugging/display.
+ */
+message GpsSatellites {
+    string device_id = 1;
+    int64 timestamp = 2;
+    repeated SatelliteInfo satellites = 3;
+}
+
+message SatelliteInfo {
+    int32 gnss_id = 1;      // 0=GPS, 1=GLONASS, 2=Galileo, 3=BeiDou
+    int32 sv_id = 2;        // Satellite vehicle ID
+    int32 signal_strength = 3;  // C/N0 in dB-Hz
+    int32 elevation = 4;    // Degrees
+    int32 azimuth = 5;      // Degrees
+    bool used_in_solution = 6;
+    bool has_corrections = 7;
+}
+
+/**
+ * GPS device status.
+ */
+message GpsStatus {
+    string device_id = 1;
+    int64 timestamp = 2;
+    
+    GpsDeviceState state = 3;
+    string port = 4;
+    int32 baud_rate = 5;
+    
+    // Message rates
+    int32 messages_received = 6;
+    int32 parse_errors = 7;
+    int32 rtcm_messages_received = 8;
+    
+    // Connection info
+    string rtk_server = 9;
+    bool rtk_connected = 10;
+}
+
+enum GpsDeviceState {
+    GPS_DISCONNECTED = 0;
+    GPS_CONNECTING = 1;
+    GPS_CONFIGURING = 2;
+    GPS_RUNNING = 3;
+    GPS_ERROR = 4;
+}
+

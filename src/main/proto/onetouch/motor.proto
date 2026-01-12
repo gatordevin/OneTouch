@@ -1,0 +1,153 @@
+syntax = "proto3";
+
+package onetouch;
+
+option java_package = "com.onetouch.proto";
+option java_outer_classname = "MotorProtos";
+option java_multiple_files = true;
+
+// Motor telemetry - published at high frequency (100Hz+)
+message MotorTelemetry {
+    // Motor identifier
+    string motor_id = 1;
+    
+    // Timestamp
+    int64 timestamp = 2;
+    
+    // Current velocity (rad/s or RPM based on config)
+    double velocity = 3;
+    
+    // Current position (radians or encoder ticks)
+    double position = 4;
+    
+    // Current torque (Nm)
+    double torque = 5;
+    
+    // Current draw (Amps)
+    double current = 6;
+    
+    // Temperature (Celsius)
+    double temperature = 7;
+    
+    // Bus voltage
+    double bus_voltage = 8;
+    
+    // Motor state
+    MotorState state = 9;
+    
+    // Error flags (bitfield)
+    uint32 error_flags = 10;
+    
+    // Control mode
+    ControlMode control_mode = 11;
+    
+    // Sequence number
+    uint64 sequence = 12;
+}
+
+// Motor command - sent via PUSH/PULL for reliability
+message MotorCommand {
+    // Unique command ID for idempotency
+    string command_id = 1;
+    
+    // Target motor
+    string motor_id = 2;
+    
+    // Command type
+    MotorCommandType command_type = 3;
+    
+    // Target value (interpretation depends on command_type)
+    double target_value = 4;
+    
+    // Maximum velocity for position commands (rad/s)
+    double max_velocity = 5;
+    
+    // Maximum acceleration (rad/s²)
+    double max_acceleration = 6;
+    
+    // Optional deadline (Unix ms, 0 = no deadline)
+    int64 deadline_ms = 7;
+    
+    // Priority (0 = highest)
+    int32 priority = 8;
+    
+    // Additional parameters
+    map<string, double> parameters = 9;
+}
+
+enum MotorState {
+    MOTOR_UNKNOWN = 0;
+    MOTOR_DISABLED = 1;
+    MOTOR_IDLE = 2;
+    MOTOR_RUNNING = 3;
+    MOTOR_HOMING = 4;
+    MOTOR_ERROR = 5;
+    MOTOR_ESTOP = 6;
+}
+
+enum ControlMode {
+    MODE_DISABLED = 0;
+    MODE_VELOCITY = 1;
+    MODE_POSITION = 2;
+    MODE_TORQUE = 3;
+    MODE_DUTY_CYCLE = 4;
+}
+
+enum MotorCommandType {
+    CMD_UNKNOWN = 0;
+    CMD_SET_VELOCITY = 1;
+    CMD_SET_POSITION = 2;
+    CMD_SET_TORQUE = 3;
+    CMD_SET_DUTY = 4;
+    CMD_STOP = 5;
+    CMD_EMERGENCY_STOP = 6;
+    CMD_HOME = 7;
+    CMD_CLEAR_ERROR = 8;
+    CMD_SET_PID = 9;
+    CMD_SET_LIMITS = 10;
+}
+
+// Motor error details
+enum MotorError {
+    ERROR_NONE = 0;
+    ERROR_OVER_CURRENT = 1;
+    ERROR_OVER_TEMPERATURE = 2;
+    ERROR_ENCODER_FAULT = 3;
+    ERROR_COMMUNICATION = 4;
+    ERROR_POSITION_LIMIT = 5;
+    ERROR_VELOCITY_LIMIT = 6;
+    ERROR_STALL_DETECTED = 7;
+    ERROR_HARDWARE_FAULT = 8;
+}
+
+// PID gains configuration
+message PIDGains {
+    double kp = 1;      // Proportional
+    double ki = 2;      // Integral
+    double kd = 3;      // Derivative
+    double kf = 4;      // Feed-forward
+    double i_zone = 5;  // Integral zone
+    double max_output = 6;
+}
+
+// Motor configuration
+message MotorConfig {
+    string motor_id = 1;
+    PIDGains velocity_pid = 2;
+    PIDGains position_pid = 3;
+    double max_velocity = 4;
+    double max_acceleration = 5;
+    double max_current = 6;
+    double gear_ratio = 7;
+    int32 encoder_cpr = 8;      // Counts per revolution
+    bool inverted = 9;
+}
+
+// Coordinated motion for multiple motors
+message CoordinatedMotion {
+    string motion_id = 1;
+    repeated MotorCommand commands = 2;
+    bool synchronized = 3;      // Start all at same time
+    int64 start_time = 4;       // Optional synchronized start
+}
+

@@ -1,0 +1,28 @@
+[Unit]
+Description=OneTouch Robot Controller
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=farmspace
+WorkingDirectory=/opt/onetouch
+
+# Try BellSoft first, then system java
+ExecStart=/bin/bash -c 'JAVA_CMD="${JAVA_HOME:-/opt/java/current}/bin/java"; [ -x "$JAVA_CMD" ] || JAVA_CMD=/usr/bin/java; exec "$JAVA_CMD" --enable-preview -XX:+UseZGC -Xms128m -Xmx512m -jar onetouch-robot.jar --config /opt/onetouch/config/onetouch.conf'
+
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+# Allow binding to network ports
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+
+# Environment - BellSoft Java location
+Environment=JAVA_HOME=/opt/java/current
+Environment=PATH=/opt/java/current/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+[Install]
+WantedBy=multi-user.target
+

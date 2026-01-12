@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OneTouch Telemetry Viewer</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <script src="telemetry-schema.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --bg-dark: #0a0e14;
+            --bg-card: #111820;
+            --bg-hover: #1a2332;
+            --border: #2a3444;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --accent-blue: #58a6ff;
+            --accent-green: #3fb950;
+            --accent-orange: #d29922;
+            --accent-red: #f85149;
+            --accent-purple: #a371f7;
+            --accent-cyan: #39c5cf;
+        }
+        
+        body {
+            font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, var(--bg-card) 0%, #0d1117 100%);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        
+        .logo-icon {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+        }
+        
+        .logo-text {
+            font-size: 1.25rem;
+            font-weight: 600;
+            background: linear-gradient(90deg, var(--accent-blue), var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .main-container {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            min-height: calc(100vh - 60px);
+        }
+        
+        .sidebar {
+            background: var(--bg-card);
+            border-right: 1px solid var(--border);
+            padding: 1rem;
+            overflow-y: auto;
+        }
+        
+        .sidebar-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-secondary);
+            margin-bottom: 0.75rem;
+            padding: 0 0.5rem;
+        }
+        
+        .file-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        
+        .file-item {
+            padding: 0.75rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            border: 1px solid transparent;
+        }
+        
+        .file-item:hover {
+            background: var(--bg-hover);
+            border-color: var(--border);
+        }
+        
+        .file-item.active {
+            background: rgba(88, 166, 255, 0.1);
+            border-color: var(--accent-blue);
+        }
+        
+        .file-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+        
+        .file-meta {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+        }
+        
+        .content {
+            padding: 1.5rem;
+            overflow-y: auto;
+        }
+        
+        .drop-zone {
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            padding: 3rem;
+            text-align: center;
+            margin-bottom: 1.5rem;
+            transition: all 0.2s ease;
+            background: var(--bg-card);
+        }
+        
+        .drop-zone.dragover {
+            border-color: var(--accent-blue);
+            background: rgba(88, 166, 255, 0.05);
+        }
+        
+        .drop-zone-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+        
+        .drop-zone-text {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+        
+        .drop-zone-btn {
+            background: var(--accent-blue);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-family: inherit;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        
+        .drop-zone-btn:hover {
+            background: #4c9aed;
+            transform: translateY(-1px);
+        }
+        
+        .playback-controls {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .playback-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: none;
+            background: var(--accent-blue);
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            transition: all 0.15s ease;
+        }
+        
+        .playback-btn:hover {
+            transform: scale(1.05);
+        }
+        
+        .playback-btn:disabled {
+            background: var(--border);
+            cursor: not-allowed;
+        }
+        
+        .timeline {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        
+        .timeline-slider {
+            width: 100%;
+            height: 6px;
+            -webkit-appearance: none;
+            background: var(--border);
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        
+        .timeline-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: var(--accent-blue);
+            border-radius: 50%;
+            cursor: grab;
+        }
+        
+        .timeline-labels {
+            display: flex;
+            justify-content: space-between;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+        }
+        
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .speed-btn {
+            padding: 0.25rem 0.5rem;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-secondary);
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            transition: all 0.15s ease;
+        }
+        
+        .speed-btn.active {
+            border-color: var(--accent-blue);
+            color: var(--accent-blue);
+            background: rgba(88, 166, 255, 0.1);
+        }
+        
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem;
+        }
+        
+        .chart-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .chart-title-icon {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+        
+        .chart-container {
+            height: 200px;
+            position: relative;
+        }
+        
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem;
+        }
+        
+        .stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+            margin-bottom: 0.25rem;
+        }
+        
+        .stat-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+        
+        .stat-unit {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-left: 0.25rem;
+        }
+        
+        .connection-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        
+        .connection-indicator.connected {
+            background: rgba(63, 185, 80, 0.15);
+            color: var(--accent-green);
+        }
+        
+        .connection-indicator.disconnected {
+            background: rgba(248, 81, 73, 0.15);
+            color: var(--accent-red);
+        }
+        
+        .connection-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+        
+        .event-log {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .event-item {
+            padding: 0.5rem;
+            border-bottom: 1px solid var(--border);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            display: flex;
+            gap: 1rem;
+        }
+        
+        .event-item:last-child {
+            border-bottom: none;
+        }
+        
+        .event-time {
+            color: var(--text-secondary);
+            min-width: 80px;
+        }
+        
+        .event-type {
+            padding: 0.125rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.65rem;
+            text-transform: uppercase;
+        }
+        
+        .event-type.key {
+            background: rgba(163, 113, 247, 0.15);
+            color: var(--accent-purple);
+        }
+        
+        .event-type.motor {
+            background: rgba(88, 166, 255, 0.15);
+            color: var(--accent-blue);
+        }
+        
+        .event-type.connection {
+            background: rgba(210, 153, 34, 0.15);
+            color: var(--accent-orange);
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: var(--text-secondary);
+        }
+        
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">
+            <div class="logo-icon">OT</div>
+            <span class="logo-text">Telemetry Viewer</span>
+        </div>
+        <div id="sessionInfo" class="hidden">
+            <span class="connection-indicator connected">
+                <span class="connection-dot"></span>
+                Session Loaded
+            </span>
+        </div>
+    </div>
+    
+    <div class="main-container">
+        <div class="sidebar">
+            <div class="sidebar-title">📂 Session Files</div>
+            <div id="fileList" class="file-list">
+                <div class="empty-state" style="padding: 2rem 0.5rem;">
+                    <div style="font-size: 2rem; margin-bottom: 0.5rem;">📁</div>
+                    <div style="font-size: 0.75rem;">Drop JSONL files here<br>or use the upload button</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="content">
+            <div class="drop-zone" id="dropZone">
+                <div class="drop-zone-icon">📊</div>
+                <div class="drop-zone-text">
+                    Drag & drop telemetry JSONL files here, or click to browse
+                </div>
+                <button class="drop-zone-btn" onclick="document.getElementById('fileInput').click()">
+                    Choose Files
+                </button>
+                <input type="file" id="fileInput" multiple accept=".jsonl,.csv,.djsonl" style="display: none;">
+            </div>
+            
+            <div id="viewerContent" class="hidden">
+                <div class="playback-controls">
+                    <button class="playback-btn" id="playBtn" disabled>▶</button>
+                    <div class="timeline">
+                        <input type="range" class="timeline-slider" id="timelineSlider" min="0" max="100" value="0">
+                        <div class="timeline-labels">
+                            <span id="currentTime">00:00.000</span>
+                            <span id="totalTime">00:00.000</span>
+                        </div>
+                    </div>
+                    <div class="speed-control">
+                        <button class="speed-btn" data-speed="0.25">0.25x</button>
+                        <button class="speed-btn active" data-speed="1">1x</button>
+                        <button class="speed-btn" data-speed="2">2x</button>
+                        <button class="speed-btn" data-speed="4">4x</button>
+                    </div>
+                </div>
+                
+                <div class="stats-row">
+                    <div class="stat-card">
+                        <div class="stat-label">Linear Velocity</div>
+                        <div class="stat-value" id="statLinear">0.00<span class="stat-unit">m/s</span></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Angular Velocity</div>
+                        <div class="stat-value" id="statAngular">0.00<span class="stat-unit">rad/s</span></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Throttle</div>
+                        <div class="stat-value" id="statThrottle">0.00<span class="stat-unit">%</span></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Steering</div>
+                        <div class="stat-value" id="statSteering">0.00<span class="stat-unit">%</span></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Bus Voltage</div>
+                        <div class="stat-value" id="statVoltage">0.0<span class="stat-unit">V</span></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Motor State</div>
+                        <div class="stat-value" id="statMotorState" style="font-size: 1rem;">--</div>
+                    </div>
+                </div>
+                
+                <div class="dashboard-grid">
+                    <div class="chart-card">
+                        <div class="chart-title">
+                            <span class="chart-title-icon" style="background: var(--accent-blue);"></span>
+                            Linear & Angular Velocity
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="velocityChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="chart-card">
+                        <div class="chart-title">
+                            <span class="chart-title-icon" style="background: var(--accent-green);"></span>
+                            Wheel Speeds (Actual vs Commanded)
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="wheelChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="chart-card">
+                        <div class="chart-title">
+                            <span class="chart-title-icon" style="background: var(--accent-purple);"></span>
+                            Control Inputs (Throttle & Steering)
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="controlChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="chart-card">
+                        <div class="chart-title">
+                            <span class="chart-title-icon" style="background: var(--accent-orange);"></span>
+                            Connection Quality (RTT & Telemetry Hz)
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="connectionChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="chart-card">
+                    <div class="chart-title">
+                        <span class="chart-title-icon" style="background: var(--accent-cyan);"></span>
+                        Bus Voltage
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="voltageChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // State
+        let sessions = [];
+        let currentSession = null;
+        let currentIndex = 0;
+        let isPlaying = false;
+        let playbackSpeed = 1;
+        let playbackInterval = null;
+        
+        // Charts
+        let velocityChart, wheelChart, controlChart, connectionChart, voltageChart;
+        const maxDataPoints = 500;
+        
+        // DOM Elements
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileList = document.getElementById('fileList');
+        const viewerContent = document.getElementById('viewerContent');
+        const sessionInfo = document.getElementById('sessionInfo');
+        const playBtn = document.getElementById('playBtn');
+        const timelineSlider = document.getElementById('timelineSlider');
+        const currentTimeEl = document.getElementById('currentTime');
+        const totalTimeEl = document.getElementById('totalTime');
+        
+        // Chart.js default config
+        Chart.defaults.color = '#8b949e';
+        Chart.defaults.borderColor = '#2a3444';
+        Chart.defaults.font.family = "'JetBrains Mono', monospace";
+        
+        // Get color from schema or use default
+        function getSchemaColor(field, fallback) {
+            if (typeof TelemetrySchema !== 'undefined' && TelemetrySchema[field]?.color) {
+                return TelemetrySchema[field].color;
+            }
+            return fallback;
+        }
+        
+        // Get label with unit from schema
+        function getSchemaLabel(field, fallbackLabel) {
+            if (typeof TelemetrySchema !== 'undefined' && TelemetrySchema[field]) {
+                const s = TelemetrySchema[field];
+                return s.name + (s.unit ? ` (${s.unit})` : '');
+            }
+            return fallbackLabel;
+        }
+        
+        // Initialize charts
+        function initCharts() {
+            const commonOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: { boxWidth: 12, padding: 8, font: { size: 10 } }
+                    }
+                },
+                scales: {
+                    x: {
+                        type: 'linear',
+                        title: { display: true, text: 'Time (s)', font: { size: 10 } },
+                        ticks: { font: { size: 9 } }
+                    },
+                    y: {
+                        ticks: { font: { size: 9 } }
+                    }
+                }
+            };
+            
+            velocityChart = new Chart(document.getElementById('velocityChart'), {
+                type: 'line',
+                data: {
+                    datasets: [
+                        { label: getSchemaLabel('linear', 'Linear (m/s)'), data: [], borderColor: getSchemaColor('linear', '#58a6ff'), borderWidth: 1.5, pointRadius: 0, tension: 0.1 },
+                        { label: getSchemaLabel('angular', 'Angular (rad/s)'), data: [], borderColor: getSchemaColor('angular', '#a371f7'), borderWidth: 1.5, pointRadius: 0, tension: 0.1 }
+                    ]
+                },
+                options: { ...commonOptions }
+            });
+            
+            wheelChart = new Chart(document.getElementById('wheelChart'), {
+                type: 'line',
+                data: {
+                    datasets: [
+                        { label: 'Left Actual', data: [], borderColor: getSchemaColor('leftActual', '#3fb950'), borderWidth: 1.5, pointRadius: 0 },
+                        { label: 'Left Cmd', data: [], borderColor: getSchemaColor('leftWheel', '#3fb950'), borderWidth: 1, borderDash: [5, 5], pointRadius: 0 },
+                        { label: 'Right Actual', data: [], borderColor: getSchemaColor('rightActual', '#f85149'), borderWidth: 1.5, pointRadius: 0 },
+                        { label: 'Right Cmd', data: [], borderColor: getSchemaColor('rightWheel', '#f85149'), borderWidth: 1, borderDash: [5, 5], pointRadius: 0 }
+                    ]
+                },
+                options: { ...commonOptions }
+            });
+            
+            controlChart = new Chart(document.getElementById('controlChart'), {
+                type: 'line',
+                data: {
+                    datasets: [
+                        { label: 'Throttle', data: [], borderColor: getSchemaColor('throttle', '#58a6ff'), borderWidth: 1.5, pointRadius: 0, fill: true, backgroundColor: 'rgba(88, 166, 255, 0.1)' },
+                        { label: 'Steering', data: [], borderColor: getSchemaColor('steering', '#d29922'), borderWidth: 1.5, pointRadius: 0, fill: true, backgroundColor: 'rgba(210, 153, 34, 0.1)' }
+                    ]
+                },
+                options: { ...commonOptions, scales: { ...commonOptions.scales, y: { min: -1.1, max: 1.1, title: { display: true, text: 'Input (-1 to 1)' } } } }
+            });
+            
+            connectionChart = new Chart(document.getElementById('connectionChart'), {
+                type: 'line',
+                data: {
+                    datasets: [
+                        { label: 'Left RTT', data: [], borderColor: getSchemaColor('leftRttMs', '#3fb950'), borderWidth: 1.5, pointRadius: 0, yAxisID: 'y' },
+                        { label: 'Right RTT', data: [], borderColor: getSchemaColor('rightRttMs', '#f85149'), borderWidth: 1.5, pointRadius: 0, yAxisID: 'y' },
+                        { label: 'Left Tel Hz', data: [], borderColor: getSchemaColor('leftTelHz', '#39c5cf'), borderWidth: 1, pointRadius: 0, yAxisID: 'y1' },
+                        { label: 'Right Tel Hz', data: [], borderColor: getSchemaColor('rightTelHz', '#a371f7'), borderWidth: 1, pointRadius: 0, yAxisID: 'y1' }
+                    ]
+                },
+                options: {
+                    ...commonOptions,
+                    scales: {
+                        ...commonOptions.scales,
+                        y: { type: 'linear', position: 'left', title: { display: true, text: 'RTT (ms)' } },
+                        y1: { type: 'linear', position: 'right', title: { display: true, text: 'Telemetry (Hz)' }, grid: { drawOnChartArea: false } }
+                    }
+                }
+            });
+            
+            voltageChart = new Chart(document.getElementById('voltageChart'), {
+                type: 'line',
+                data: {
+                    datasets: [
+                        { label: getSchemaLabel('busVoltage', 'Bus Voltage'), data: [], borderColor: getSchemaColor('busVoltage', '#d29922'), borderWidth: 2, pointRadius: 0, fill: true, backgroundColor: 'rgba(210, 153, 34, 0.1)' }
+                    ]
+                },
+                options: { ...commonOptions }
+            });
+        }
+        
+        // File handling
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+        
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+        
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+        
+        async function handleFiles(files) {
+            for (const file of files) {
+                const isJsonl = file.name.endsWith('.jsonl');
+                const isCsv = file.name.endsWith('.csv');
+                const isDelta = file.name.endsWith('.djsonl');
+                
+                if (!isJsonl && !isCsv && !isDelta) continue;
+                
+                const format = isDelta ? 'Delta-JSONL' : (isCsv ? 'CSV' : 'JSONL');
+                console.log('Loading file:', file.name, 'Format:', format);
+                dropZone.innerHTML = `<div class="drop-zone-icon">⏳</div><div class="drop-zone-text">Loading ${file.name}...</div>`;
+                
+                const text = await file.text();
+                const lines = text.trim().split('\n').filter(l => l.length > 0);
+                console.log('Total lines:', lines.length);
+                
+                const data = [];
+                let parseErrors = 0;
+                
+                if (isDelta) {
+                    // Delta-encoded JSONL - carry forward unchanged values
+                    let current = {};
+                    let startIdx = 0;
+                    
+                    // Check for schema header
+                    try {
+                        const header = JSON.parse(lines[0]);
+                        if (header._schema === 'delta-v1') {
+                            console.log('Delta schema v1, fields:', header._fields?.length);
+                            startIdx = 1;
+                        }
+                    } catch (e) {}
+                    
+                    for (let i = startIdx; i < lines.length; i++) {
+                        try {
+                            const delta = JSON.parse(lines[i]);
+                            // Merge delta into current state
+                            current = { ...current, ...delta };
+                            // Push a copy
+                            if (typeof current.t === 'number') {
+                                data.push({ ...current });
+                            }
+                        } catch (e) {
+                            parseErrors++;
+                        }
+                    }
+                    console.log('Delta decoded:', data.length, 'records from', lines.length - startIdx, 'deltas');
+                } else if (isCsv) {
+                    // CSV format - first line is header
+                    const headers = lines[0].split(',');
+                    console.log('CSV headers:', headers.length, 'columns');
+                    
+                    for (let i = 1; i < lines.length; i++) {
+                        try {
+                            const values = lines[i].split(',');
+                            const obj = {};
+                            // Map CSV columns to object properties
+                            obj.t = parseFloat(values[0]);
+                            obj.linear = parseFloat(values[1]);
+                            obj.angular = parseFloat(values[2]);
+                            obj.leftWheel = parseFloat(values[3]);
+                            obj.rightWheel = parseFloat(values[4]);
+                            obj.leftActual = parseFloat(values[5]);
+                            obj.rightActual = parseFloat(values[6]);
+                            obj.throttle = parseFloat(values[7]);
+                            obj.steering = parseFloat(values[8]);
+                            obj.safety = values[9] === '1';
+                            obj.ready = values[10] === '1';
+                            obj.leftConnected = values[11] === '1';
+                            obj.rightConnected = values[12] === '1';
+                            obj.maxSpeed = parseFloat(values[13]);
+                            obj.linearAccel = parseFloat(values[14]);
+                            obj.linearDecel = parseFloat(values[15]);
+                            obj.leftError = parseInt(values[16]);
+                            obj.rightError = parseInt(values[17]);
+                            obj.hasError = values[18] === '1';
+                            obj.leftState = parseInt(values[19]);
+                            obj.rightState = parseInt(values[20]);
+                            obj.busVoltage = parseFloat(values[21]);
+                            obj.wheelDiameter = parseFloat(values[22]);
+                            obj.wheelBase = parseFloat(values[23]);
+                            obj.velLimit = parseFloat(values[24]);
+                            obj.currentLimit = parseFloat(values[25]);
+                            obj.accelLimit = parseFloat(values[26]);
+                            obj.decelLimit = parseFloat(values[27]);
+                            obj.leftLink = values[28];
+                            obj.leftTelHz = parseFloat(values[29]);
+                            obj.leftTelAge = parseInt(values[30]);
+                            obj.leftDropRate = parseFloat(values[31]);
+                            obj.leftCmdSent = parseInt(values[32]);
+                            obj.leftHbSuccess = parseFloat(values[33]);
+                            obj.leftRttMs = parseFloat(values[34]);
+                            obj.rightLink = values[35];
+                            obj.rightTelHz = parseFloat(values[36]);
+                            obj.rightTelAge = parseInt(values[37]);
+                            obj.rightDropRate = parseFloat(values[38]);
+                            obj.rightCmdSent = parseInt(values[39]);
+                            obj.rightHbSuccess = parseFloat(values[40]);
+                            obj.rightRttMs = parseFloat(values[41]);
+                            
+                            if (!isNaN(obj.t)) data.push(obj);
+                        } catch (e) {
+                            parseErrors++;
+                        }
+                    }
+                } else {
+                    // JSONL format
+                    for (let i = 0; i < lines.length; i++) {
+                        try {
+                            const obj = JSON.parse(lines[i]);
+                            if (obj && typeof obj.t === 'number') {
+                                data.push(obj);
+                            }
+                        } catch (e) {
+                            parseErrors++;
+                            if (parseErrors <= 5) {
+                                console.warn('Parse error on line', i + 1, ':', e.message);
+                            }
+                        }
+                    }
+                }
+                
+                console.log('Valid records:', data.length, 'Parse errors:', parseErrors);
+                
+                if (data.length > 0) {
+                    const startT = data[0].t;
+                    const endT = data[data.length - 1].t;
+                    const duration = (endT - startT) / 1000;
+                    
+                    console.log('Start time:', startT, 'End time:', endT, 'Duration:', duration);
+                    
+                    const session = {
+                        name: file.name,
+                        data: data,
+                        duration: isNaN(duration) ? 0 : duration,
+                        startTime: startT,
+                        records: data.length
+                    };
+                    sessions.push(session);
+                    updateFileList();
+                    
+                    // Auto-load first session
+                    if (sessions.length === 1) {
+                        loadSession(0);
+                    }
+                }
+                
+                // Restore drop zone
+                dropZone.innerHTML = `
+                    <div class="drop-zone-icon">📊</div>
+                    <div class="drop-zone-text">Drag & drop telemetry files (.djsonl, .csv, or .jsonl)</div>
+                    <button class="drop-zone-btn" onclick="document.getElementById('fileInput').click()">Choose Files</button>
+                `;
+            }
+        }
+        
+        function updateFileList() {
+            if (sessions.length === 0) {
+                fileList.innerHTML = `
+                    <div class="empty-state" style="padding: 2rem 0.5rem;">
+                        <div style="font-size: 2rem; margin-bottom: 0.5rem;">📁</div>
+                        <div style="font-size: 0.75rem;">Drop JSONL files here<br>or use the upload button</div>
+                    </div>`;
+                return;
+            }
+            
+            fileList.innerHTML = sessions.map((s, i) => `
+                <div class="file-item ${currentSession === s ? 'active' : ''}" onclick="loadSession(${i})">
+                    <div class="file-name">${s.name}</div>
+                    <div class="file-meta">${s.records.toLocaleString()} records • ${formatDuration(s.duration)}</div>
+                </div>
+            `).join('');
+        }
+        
+        function loadSession(index) {
+            console.log('Loading session:', index, sessions[index].name);
+            currentSession = sessions[index];
+            currentIndex = 0;
+            updateFileList();
+            
+            dropZone.classList.add('hidden');
+            viewerContent.classList.remove('hidden');
+            sessionInfo.classList.remove('hidden');
+            playBtn.disabled = false;
+            
+            timelineSlider.max = currentSession.data.length - 1;
+            timelineSlider.value = 0;
+            totalTimeEl.textContent = formatDuration(currentSession.duration);
+            
+            console.log('Session has', currentSession.data.length, 'records, duration:', currentSession.duration);
+            console.log('First record:', currentSession.data[0]);
+            console.log('Last record:', currentSession.data[currentSession.data.length - 1]);
+            
+            // Clear and populate charts
+            clearCharts();
+            populateCharts();
+            updateCurrentFrame();
+            
+            console.log('Charts populated');
+        }
+        
+        function clearCharts() {
+            [velocityChart, wheelChart, controlChart, connectionChart, voltageChart].forEach(chart => {
+                chart.data.datasets.forEach(ds => ds.data = []);
+                chart.update('none');
+            });
+        }
+        
+        function populateCharts() {
+            const data = currentSession.data;
+            if (!data || data.length === 0) {
+                console.error('No data to populate charts');
+                return;
+            }
+            
+            const startTime = data[0].t;
+            console.log('Populating charts, startTime:', startTime);
+            
+            // Sample data for large datasets
+            const step = Math.max(1, Math.floor(data.length / maxDataPoints));
+            console.log('Data step:', step, 'for', data.length, 'records');
+            
+            let pointsAdded = 0;
+            for (let i = 0; i < data.length; i += step) {
+                const d = data[i];
+                const t = (d.t - startTime) / 1000;
+                
+                velocityChart.data.datasets[0].data.push({ x: t, y: d.linear || 0 });
+                velocityChart.data.datasets[1].data.push({ x: t, y: d.angular || 0 });
+                
+                wheelChart.data.datasets[0].data.push({ x: t, y: d.leftActual || 0 });
+                wheelChart.data.datasets[1].data.push({ x: t, y: d.leftWheel || 0 });
+                wheelChart.data.datasets[2].data.push({ x: t, y: d.rightActual || 0 });
+                wheelChart.data.datasets[3].data.push({ x: t, y: d.rightWheel || 0 });
+                
+                controlChart.data.datasets[0].data.push({ x: t, y: d.throttle || 0 });
+                controlChart.data.datasets[1].data.push({ x: t, y: d.steering || 0 });
+                
+                connectionChart.data.datasets[0].data.push({ x: t, y: d.leftRtt || d.leftRttMs || 0 });
+                connectionChart.data.datasets[1].data.push({ x: t, y: d.rightRtt || d.rightRttMs || 0 });
+                connectionChart.data.datasets[2].data.push({ x: t, y: d.leftTelHz || 0 });
+                connectionChart.data.datasets[3].data.push({ x: t, y: d.rightTelHz || 0 });
+                
+                voltageChart.data.datasets[0].data.push({ x: t, y: d.busVoltage || 0 });
+                pointsAdded++;
+            }
+            
+            console.log('Added', pointsAdded, 'data points to charts');
+            console.log('Velocity chart data:', velocityChart.data.datasets[0].data.length, 'points');
+            
+            [velocityChart, wheelChart, controlChart, connectionChart, voltageChart].forEach(c => c.update('none'));
+        }
+        
+        function updateCurrentFrame() {
+            if (!currentSession) return;
+            
+            const d = currentSession.data[currentIndex];
+            const elapsed = (d.t - currentSession.startTime) / 1000;
+            
+            currentTimeEl.textContent = formatTime(elapsed);
+            timelineSlider.value = currentIndex;
+            
+            // Update stats using schema if available
+            const fmt = (field, val) => {
+                if (typeof TelemetrySchema !== 'undefined' && TelemetrySchema[field]) {
+                    const s = TelemetrySchema[field];
+                    const v = val || 0;
+                    const formatted = s.precision !== undefined ? v.toFixed(s.precision) : v;
+                    return `${formatted}<span class="stat-unit">${s.unit || ''}</span>`;
+                }
+                return val;
+            };
+            
+            document.getElementById('statLinear').innerHTML = fmt('linear', d.linear);
+            document.getElementById('statAngular').innerHTML = fmt('angular', d.angular);
+            document.getElementById('statThrottle').innerHTML = `${((d.throttle || 0) * 100).toFixed(0)}<span class="stat-unit">%</span>`;
+            document.getElementById('statSteering').innerHTML = `${((d.steering || 0) * 100).toFixed(0)}<span class="stat-unit">%</span>`;
+            document.getElementById('statVoltage').innerHTML = fmt('busVoltage', d.busVoltage);
+            
+            // Motor state from schema
+            const stateSchema = typeof TelemetrySchema !== 'undefined' ? TelemetrySchema.leftState : null;
+            const stateName = stateSchema?.values?.[d.leftState] || ['UNKNOWN', 'IDLE', 'ENGAGED', 'ERROR', 'CALIBRATING'][d.leftState] || 'UNKNOWN';
+            const stateEl = document.getElementById('statMotorState');
+            stateEl.textContent = stateName;
+            stateEl.style.color = stateName === 'ENGAGED' ? 'var(--accent-green)' : 
+                                  stateName === 'ERROR' ? 'var(--accent-red)' : 'var(--text-primary)';
+        }
+        
+        // Playback controls
+        playBtn.addEventListener('click', togglePlayback);
+        
+        function togglePlayback() {
+            isPlaying = !isPlaying;
+            playBtn.textContent = isPlaying ? '⏸' : '▶';
+            
+            if (isPlaying) {
+                startPlayback();
+            } else {
+                stopPlayback();
+            }
+        }
+        
+        function startPlayback() {
+            if (playbackInterval) clearInterval(playbackInterval);
+            
+            const baseInterval = 50; // 20 Hz base rate
+            playbackInterval = setInterval(() => {
+                if (!currentSession) return;
+                
+                currentIndex += Math.ceil(playbackSpeed);
+                if (currentIndex >= currentSession.data.length) {
+                    currentIndex = 0;
+                    togglePlayback();
+                    return;
+                }
+                
+                updateCurrentFrame();
+            }, baseInterval);
+        }
+        
+        function stopPlayback() {
+            if (playbackInterval) {
+                clearInterval(playbackInterval);
+                playbackInterval = null;
+            }
+        }
+        
+        timelineSlider.addEventListener('input', (e) => {
+            currentIndex = parseInt(e.target.value);
+            updateCurrentFrame();
+        });
+        
+        // Speed controls
+        document.querySelectorAll('.speed-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                playbackSpeed = parseFloat(btn.dataset.speed);
+                
+                if (isPlaying) {
+                    stopPlayback();
+                    startPlayback();
+                }
+            });
+        });
+        
+        // Utility functions
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            const ms = Math.floor((secs % 1) * 1000);
+            return `${mins.toString().padStart(2, '0')}:${Math.floor(secs).toString().padStart(2, '0')}.${ms.toString().padStart(3, '0')}`;
+        }
+        
+        function formatDuration(seconds) {
+            if (!seconds || isNaN(seconds) || seconds <= 0) return '0s';
+            if (seconds < 60) return `${seconds.toFixed(1)}s`;
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}m ${secs}s`;
+        }
+        
+        // Initialize
+        initCharts();
+    </script>
+</body>
+</html>
+

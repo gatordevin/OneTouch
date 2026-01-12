@@ -1,0 +1,57 @@
+// FlatBuffer schema for LIDAR scan data
+// Use for high-frequency laser scan data with zero-copy access
+
+namespace onetouch.fb;
+
+enum LidarType : byte {
+    Lidar2D = 0,
+    Lidar3D = 1,
+    SolidState = 2
+}
+
+table LidarScan {
+    lidar_id: string;
+    timestamp: long;
+    sequence: ulong;
+    
+    // Scan configuration
+    angle_min: float;           // Start angle (radians)
+    angle_max: float;           // End angle (radians)
+    angle_increment: float;     // Angular resolution (radians)
+    range_min: float;           // Minimum range (meters)
+    range_max: float;           // Maximum range (meters)
+    
+    // Scan data - packed arrays for efficiency
+    ranges: [float];            // Distance measurements (meters)
+    intensities: [float];       // Reflectivity (0-1)
+    
+    // For 3D LIDAR
+    elevations: [float];        // Elevation angles (radians)
+    
+    // Frame ID for transforms
+    frame_id: string;
+}
+
+// Efficient point cloud for LIDAR (interleaved XYZ)
+table LidarPointCloud {
+    lidar_id: string;
+    timestamp: long;
+    sequence: ulong;
+    
+    // Point count
+    point_count: int;
+    
+    // Points as interleaved float32 [x0, y0, z0, x1, y1, z1, ...]
+    points: [float];
+    
+    // Optional intensity per point
+    intensities: [float];
+    
+    // Optional ring/layer index per point (for multi-layer LIDAR)
+    rings: [ubyte];
+    
+    frame_id: string;
+}
+
+root_type LidarScan;
+

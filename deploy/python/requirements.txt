@@ -1,0 +1,24 @@
+# OneTouch Python Dependencies for Jetson
+# Install with: pip install -r requirements.txt
+
+# ZeroMQ for communication with Java
+pyzmq>=25.0.0
+
+# Protobuf for message serialization
+protobuf>=4.21.0
+
+# NumPy for array handling
+numpy>=1.24.0
+
+# PIL for image encoding (much lighter than OpenCV)
+Pillow>=9.0.0
+
+# RealSense SDK (should already be installed on Jetson)
+# pyrealsense2  # Uncomment if not pre-installed
+
+# Optional: OpenCV for visualization
+# opencv-python>=4.8.0
+
+# Optional: scipy for SLAM rotation math
+# scipy>=1.10.0
+

@@ -1,0 +1,6 @@
+# OneTouch Tools Python Dependencies
+# Install with: pip install -r requirements.txt
+
+# ODrive motor controller library
+odrive>=0.6.0
+

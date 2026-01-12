@@ -1,0 +1,9 @@
+{
+  "additionalFiles": "..\\..,..\\..",
+  "compiler.optimization_flags": "",
+  "customBuildProperties": "",
+  "fqbn": "rp2040:rp2040:wiznet_5100s_evb_pico2:flash=2097152_1048576",
+  "hardwareFolders": "C:\\Users\\gator\\AppData\\Local\\Arduino15\\packages\\rp2040\\hardware\\rp2040\\4.3.0,C:\\Users\\gator\\AppData\\Local\\Arduino15\\packages\\rp2040\\hardware\\rp2040\\4.3.0",
+  "otherLibrariesFolders": "C:\\Users\\gator\\Documents\\Arduino\\libraries",
+  "sketchLocation": "C:\\Users\\gator\\Documents\\Develop\\OneTouch\\arduino\\OneTouchBridge"
+}

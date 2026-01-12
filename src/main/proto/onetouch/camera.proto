@@ -1,0 +1,178 @@
+syntax = "proto3";
+
+package onetouch;
+
+option java_package = "com.onetouch.proto";
+option java_outer_classname = "CameraProtos";
+option java_multiple_files = true;
+
+// Camera frame message
+message CameraFrame {
+    string camera_id = 1;
+    int64 timestamp = 2;
+    int32 frame_number = 3;
+    
+    // Image dimensions
+    int32 width = 4;
+    int32 height = 5;
+    
+    // Pixel format
+    PixelFormat format = 6;
+    
+    // Compression type
+    CompressionType compression = 7;
+    
+    // Image data
+    bytes data = 8;
+    
+    // Stride (bytes per row, for uncompressed)
+    int32 stride = 9;
+    
+    // Camera metadata
+    CameraMetadata metadata = 10;
+    
+    // Frame ID for transforms
+    string frame_id = 11;
+}
+
+enum PixelFormat {
+    FORMAT_UNKNOWN = 0;
+    FORMAT_RGB888 = 1;
+    FORMAT_BGR888 = 2;
+    FORMAT_RGBA8888 = 3;
+    FORMAT_BGRA8888 = 4;
+    FORMAT_GRAY8 = 5;
+    FORMAT_GRAY16 = 6;
+    FORMAT_YUV420 = 7;
+    FORMAT_YUV422 = 8;
+    FORMAT_RAW_BAYER = 9;
+}
+
+enum CompressionType {
+    COMPRESSION_NONE = 0;
+    COMPRESSION_JPEG = 1;
+    COMPRESSION_PNG = 2;
+    COMPRESSION_H264 = 3;
+    COMPRESSION_H265 = 4;
+    COMPRESSION_VP8 = 5;
+    COMPRESSION_VP9 = 6;
+}
+
+message CameraMetadata {
+    double exposure_ms = 1;
+    double gain = 2;
+    int32 white_balance = 3;
+    double focal_length = 4;
+    double aperture = 5;
+    int32 iso = 6;
+    bool auto_exposure = 7;
+    bool auto_white_balance = 8;
+}
+
+// Depth frame from RGB-D camera
+message DepthFrame {
+    string camera_id = 1;
+    int64 timestamp = 2;
+    int32 frame_number = 3;
+    
+    int32 width = 4;
+    int32 height = 5;
+    
+    // Depth range
+    float min_depth = 6;        // Meters
+    float max_depth = 7;        // Meters
+    
+    // Depth data format
+    DepthFormat format = 8;
+    
+    // Depth data (float16 or float32 based on format)
+    bytes depth_data = 9;
+    
+    // Camera intrinsics
+    CameraIntrinsics intrinsics = 10;
+    
+    string frame_id = 11;
+}
+
+enum DepthFormat {
+    DEPTH_FLOAT32 = 0;
+    DEPTH_FLOAT16 = 1;
+    DEPTH_UINT16_MM = 2;    // Millimeters as uint16
+}
+
+// Camera intrinsic parameters
+message CameraIntrinsics {
+    double fx = 1;          // Focal length X
+    double fy = 2;          // Focal length Y
+    double cx = 3;          // Principal point X
+    double cy = 4;          // Principal point Y
+    repeated double distortion = 5;  // Distortion coefficients
+    string model = 6;       // Distortion model (e.g., "plumb_bob", "fisheye")
+}
+
+// Aligned RGB-D frame
+message AlignedFrame {
+    CameraFrame color = 1;
+    DepthFrame depth = 2;
+    
+    // Extrinsics: transform from depth to color frame
+    repeated double extrinsics = 3;  // 4x4 matrix, row-major
+}
+
+// Object detection result
+message Detection {
+    string label = 1;
+    double confidence = 2;
+    
+    // Bounding box (normalized 0-1)
+    double box_x = 3;
+    double box_y = 4;
+    double box_width = 5;
+    double box_height = 6;
+    
+    // Optional: class ID
+    int32 class_id = 7;
+    
+    // Optional: instance segmentation mask
+    bytes mask = 8;
+    
+    // Optional: 3D position
+    double position_x = 9;
+    double position_y = 10;
+    double position_z = 11;
+    
+    // Additional attributes
+    map<string, string> attributes = 12;
+}
+
+// Detection results for a frame
+message DetectionResult {
+    string camera_id = 1;
+    int64 timestamp = 2;
+    int32 frame_number = 3;
+    repeated Detection detections = 4;
+    double inference_time_ms = 5;
+    string model_name = 6;
+}
+
+// Camera command
+message CameraCommand {
+    string command_id = 1;
+    string camera_id = 2;
+    CameraCommandType command_type = 3;
+    map<string, string> parameters = 4;
+}
+
+enum CameraCommandType {
+    CAM_CMD_UNKNOWN = 0;
+    CAM_CMD_START_STREAM = 1;
+    CAM_CMD_STOP_STREAM = 2;
+    CAM_CMD_CAPTURE = 3;
+    CAM_CMD_SET_RESOLUTION = 4;
+    CAM_CMD_SET_FRAMERATE = 5;
+    CAM_CMD_SET_EXPOSURE = 6;
+    CAM_CMD_SET_GAIN = 7;
+    CAM_CMD_AUTO_EXPOSURE = 8;
+    CAM_CMD_AUTO_FOCUS = 9;
+}
+

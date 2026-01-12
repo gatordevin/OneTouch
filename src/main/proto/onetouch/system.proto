@@ -1,0 +1,119 @@
+syntax = "proto3";
+
+package onetouch;
+
+option java_package = "com.onetouch.proto";
+option java_outer_classname = "SystemProtos";
+option java_multiple_files = true;
+
+// Heartbeat message for node health monitoring
+message Heartbeat {
+    // Node identifier
+    string node_id = 1;
+    
+    // Message timestamp
+    int64 timestamp = 2;
+    
+    // Node uptime in milliseconds
+    int64 uptime_ms = 3;
+    
+    // Current node status
+    NodeStatus status = 4;
+    
+    // System metrics
+    SystemMetrics metrics = 5;
+    
+    // Node capabilities/services offered
+    repeated string capabilities = 6;
+    
+    // Custom metadata
+    map<string, string> metadata = 7;
+    
+    // Sequence number for ordering
+    uint64 sequence = 8;
+}
+
+enum NodeStatus {
+    NODE_UNKNOWN = 0;
+    NODE_STARTING = 1;
+    NODE_RUNNING = 2;
+    NODE_DEGRADED = 3;
+    NODE_STOPPING = 4;
+    NODE_ERROR = 5;
+}
+
+message SystemMetrics {
+    // CPU usage (0.0 - 100.0)
+    double cpu_percent = 1;
+    
+    // Memory usage (0.0 - 100.0)
+    double memory_percent = 2;
+    
+    // Total messages processed
+    int64 messages_processed = 3;
+    
+    // Average message latency in milliseconds
+    double avg_latency_ms = 4;
+    
+    // Active connections/sockets
+    int32 active_connections = 5;
+    
+    // Bytes sent
+    int64 bytes_sent = 6;
+    
+    // Bytes received
+    int64 bytes_received = 7;
+    
+    // Error count
+    int64 error_count = 8;
+    
+    // Heap memory used (bytes)
+    int64 heap_used = 9;
+    
+    // Heap memory max (bytes)
+    int64 heap_max = 10;
+}
+
+// Diagnostic status report
+message DiagnosticReport {
+    string node_id = 1;
+    int64 timestamp = 2;
+    repeated DiagnosticItem items = 3;
+}
+
+message DiagnosticItem {
+    string name = 1;
+    DiagnosticLevel level = 2;
+    string message = 3;
+    map<string, string> details = 4;
+}
+
+enum DiagnosticLevel {
+    DIAG_OK = 0;
+    DIAG_WARN = 1;
+    DIAG_ERROR = 2;
+    DIAG_STALE = 3;
+}
+
+// Service registration for discovery
+message ServiceInfo {
+    string id = 1;
+    string name = 2;
+    string endpoint = 3;
+    map<string, string> metadata = 4;
+    int32 weight = 5;           // For load balancing
+    int64 registered_at = 6;
+    int64 last_seen = 7;
+}
+
+// Peer information for ZRE discovery
+message PeerInfo {
+    string id = 1;
+    string name = 2;
+    string address = 3;
+    int32 port = 4;
+    map<string, string> headers = 5;
+    repeated string groups = 6;
+    int64 connected_at = 7;
+}
+

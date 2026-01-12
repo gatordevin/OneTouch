@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Robot Drive</title>
+    <!-- Leaflet.js for satellite map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Outfit:wght@400;600;700&display=swap');
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root { --bg: #0d0d12; --card: #14141c; --accent: #22d97b; --danger: #f43f5e; --text: #e4e4eb; --dim: #6b6b80; --border: #2a2a3a; }
+        body { font-family: 'Outfit', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 20px; }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 { font-size: 2rem; margin-bottom: 5px; text-align: center; }
+        .subtitle { color: var(--dim); margin-bottom: 30px; text-align: center; }
+        .grid { display: grid; grid-template-columns: 1fr 280px; gap: 20px; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+        .card-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 2px; color: var(--dim); margin-bottom: 15px; }
+        .status { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px; }
+        .stat { text-align: center; padding: 15px; background: var(--card); border-radius: 10px; }
+        .stat-value { font-family: 'JetBrains Mono', monospace; font-size: 1.8rem; color: var(--accent); }
+        .stat-label { font-size: 0.75rem; color: var(--dim); margin-top: 5px; }
+        .controls { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 20px; }
+        .row { display: flex; gap: 10px; }
+        .key { width: 80px; height: 80px; background: var(--card); border: 2px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 700; cursor: pointer; transition: all 0.1s; user-select: none; }
+        .key:hover { background: #1c1c28; }
+        .key.active { background: var(--accent); color: var(--bg); border-color: var(--accent); box-shadow: 0 0 20px rgba(34,217,123,0.3); }
+        .key-label { font-size: 0.7rem; color: var(--dim); margin-top: 4px; }
+        .key.active .key-label { color: var(--bg); }
+        .setting { margin-bottom: 20px; }
+        .setting-row { display: flex; justify-content: space-between; margin-bottom: 8px; }
+        .setting-label { color: var(--dim); }
+        .setting-value { font-family: 'JetBrains Mono', monospace; color: var(--accent); }
+        .slider { width: 100%; height: 8px; background: #1c1c28; border-radius: 4px; appearance: none; cursor: pointer; }
+        .slider::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; background: var(--accent); border-radius: 50%; cursor: pointer; }
+        .instructions { color: var(--dim); font-size: 0.85rem; text-align: center; margin-top: 20px; }
+        kbd { background: var(--card); padding: 3px 8px; border-radius: 5px; border: 1px solid var(--border); font-family: 'JetBrains Mono', monospace; }
+        .error-banner { background: linear-gradient(135deg, #7f1d1d, #991b1b); border: 1px solid #dc2626; border-radius: 10px; padding: 15px 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 15px; animation: pulse 2s infinite; }
+        .error-banner .error-icon { font-size: 1.5rem; }
+        .error-banner button { background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 16px; border-radius: 6px; cursor: pointer; margin-left: auto; }
+        .error-banner button:hover { background: rgba(255,255,255,0.3); }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.8; } }
+        .info-row { display: flex; gap: 20px; margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--dim); }
+        .info-row span { font-family: 'JetBrains Mono', monospace; }
+
+        /* Link Quality Styles */
+        .conn-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .conn-stat { text-align: center; }
+        .conn-stat-value { font-family: 'JetBrains Mono', monospace; font-size: 1.1rem; color: var(--accent); }
+        .conn-stat-label { font-size: 0.65rem; color: var(--dim); margin-top: 2px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 Robot Drive</h1>
+        <p class="subtitle">Connected to Jetson at <span id="jetson-ip">connecting...</span></p>
+
+        <!-- Error Banner (hidden by default) -->
+        <div id="error-banner" class="error-banner" style="display: none;">
+            <span class="error-icon">⚠️</span>
+            <div>
+                <strong>Connection Lost</strong>
+                <div style="font-size: 0.9rem; margin-top: 2px;">Attempting to reconnect...</div>
+            </div>
+            <button onclick="hideError()">×</button>
+        </div>
+
+        <div class="grid">
+            <!-- Main Control Panel -->
+            <div>
+                <!-- Drive Status -->
+                <div class="card">
+                    <div class="card-title">drive status</div>
+                    <div class="status">
+                        <div class="stat">
+                            <div class="stat-value" id="linear">0.00</div>
+                            <div class="stat-label">Linear (m/s)</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-value" id="angular">0.00</div>
+                            <div class="stat-label">Angular (rad/s)</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-value" id="throttle">0.00</div>
+                            <div class="stat-label">Throttle</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-value" id="steering">0.00</div>
+                            <div class="stat-label">Steering</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Drive Controls -->
+                <div class="card">
+                    <div class="card-title">drive controls</div>
+                    <div class="controls">
+                        <div class="row">
+                            <div class="key" data-key="w" id="key-w">↑<div class="key-label">W</div></div>
+                        </div>
+                        <div class="row">
+                            <div class="key" data-key="a" id="key-a">←<div class="key-label">A</div></div>
+                            <div class="key" data-key="s" id="key-s">↓<div class="key-label">S</div></div>
+                            <div class="key" data-key="d" id="key-d">→<div class="key-label">D</div></div>
+                        </div>
+                        <div class="instructions">
+                            Hold <kbd>WASD</kbd> to drive • Combine for turns • Release to stop
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Settings -->
+                <div class="card">
+                    <div class="card-title">settings (on jetson)</div>
+                    <div class="setting">
+                        <div class="setting-row">
+                            <span class="setting-label">Max Speed</span>
+                            <span class="setting-value" id="max-speed">1.50 m/s</span>
+                        </div>
+                        <input type="range" class="slider" id="max-speed-slider" min="0.5" max="3.0" step="0.1" value="1.5">
+                    </div>
+                    <div class="setting">
+                        <div class="setting-row">
+                            <span class="setting-label">Acceleration</span>
+                            <span class="setting-value" id="accel">2.0 m/s²</span>
+                        </div>
+                        <input type="range" class="slider" id="accel-slider" min="0.5" max="5.0" step="0.1" value="2.0">
+                    </div>
+                    <div class="setting">
+                        <div class="setting-row">
+                            <span class="setting-label">Deceleration</span>
+                            <span class="setting-value" id="decel">4.0 m/s²</span>
+                        </div>
+                        <input type="range" class="slider" id="decel-slider" min="0.5" max="10.0" step="0.1" value="4.0">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Sidebar -->
+            <div>
+                <!-- Wheel Feedback -->
+                <div class="card">
+                    <div class="card-title">wheel feedback</div>
+                    <div class="status">
+                        <div class="stat">
+                            <div class="stat-value" id="left-vel">0.00</div>
+                            <div class="stat-label">Left (t/s)</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-value" id="right-vel">0.00</div>
+                            <div class="stat-label">Right (t/s)</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-value" id="left-actual">0.00</div>
+                            <div class="stat-label">Left Actual</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-value" id="right-actual">0.00</div>
+                            <div class="stat-label">Right Actual</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Connection Status -->
+                <div class="card">
+                    <div class="card-title">connection status</div>
+                    <div class="conn-stats">
+                        <div class="conn-stat">
+                            <div class="conn-stat-value" id="conn-status">🔗</div>
+                            <div class="conn-stat-label">Jetson ↔ Laptop</div>
+                        </div>
+                        <div class="conn-stat">
+                            <div class="conn-stat-value" id="conn-latency">1.1</div>
+                            <div class="conn-stat-label">Latency (ms)</div>
+                        </div>
+                        <div class="conn-stat">
+                            <div class="conn-stat-value" id="conn-rate">19.5</div>
+                            <div class="conn-stat-label">Update (Hz)</div>
+                        </div>
+                        <div class="conn-stat">
+                            <div class="conn-stat-value" id="conn-loss">0.0%</div>
+                            <div class="conn-stat-label">Packet Loss</div>
+                        </div>
+                    </div>
+                    <div class="info-row">
+                        <span>Cmds Sent: <span id="cmds-sent">1316</span></span>
+                        <span>Acks: <span id="acks">1316</span></span>
+                    </div>
+                </div>
+
+                <!-- Motor Connections -->
+                <div class="card">
+                    <div class="card-title">motor connections</div>
+                    <div class="conn-stats">
+                        <div class="conn-stat">
+                            <div class="conn-stat-value" id="left-status">🔗</div>
+                            <div class="conn-stat-label">Jetson ↔ Left</div>
+                        </div>
+                        <div class="conn-stat">
+                            <div class="conn-stat-value" id="left-latency">18.2</div>
+                            <div class="conn-stat-label">Latency (ms)</div>
+                        </div>
+                        <div class="conn-stat">
+                            <div class="conn-stat-value" id="left-drop">0.0%</div>
+                            <div class="conn-stat-label">Drop Rate</div>
+                        </div>
+                        <div class="conn-stat">
+                            <div class="conn-stat-value" id="left-hb">100%</div>
+                            <div class="conn-stat-label">HB Success</div>
+                        </div>
+                    </div>
+                    <div class="info-row">
+                        <span>Tel Rate: <span id="left-tel-rate">19.7</span> Hz</span>
+                        <span>Tel Age: <span id="left-tel-age">100</span> ms</span>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">right motor</div>
+                    <div class="conn-stats">
+                        <div class="conn-stat">
+                            <div class="conn-stat-value" id="right-status">🔗</div>
+                            <div class="conn-stat-label">Jetson ↔ Right</div>
+                        </div>
+                        <div class="conn-stat">
+                            <div class="conn-stat-value" id="right-latency">21.3</div>
+                            <div class="conn-stat-label">Latency (ms)</div>
+                        </div>
+                        <div class="conn-stat">
+                            <div class="conn-stat-value" id="right-drop">0.0%</div>
+                            <div class="conn-stat-label">Drop Rate</div>
+                        </div>
+                        <div class="conn-stat">
+                            <div class="conn-stat-value" id="right-hb">100%</div>
+                            <div class="conn-stat-label">HB Success</div>
+                        </div>
+                    </div>
+                    <div class="info-row">
+                        <span>Tel Rate: <span id="right-tel-rate">19.7</span> Hz</span>
+                        <span>Tel Age: <span id="right-tel-age">2</span> ms</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data Recording Controls -->
+        <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="font-size: 0.75rem; color: var(--dim);">Data Recording</span>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <span id="recordingStatus" style="font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--dim);">Stopped</span>
+                    <button onclick="startRecording()" id="startRecordingBtn" style="background: var(--accent); border: none; color: var(--bg); padding: 6px 16px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">▶ Start Recording</button>
+                    <button onclick="stopRecording()" id="stopRecordingBtn" style="background: var(--danger); border: none; color: white; padding: 6px 16px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: none;">⬛ Stop</button>
+                    <button onclick="pauseRecording()" id="pauseRecordingBtn" style="background: #f59e0b; border: none; color: white; padding: 6px 16px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: none;">⏸️ Pause</button>
+                    <button onclick="resumeRecording()" id="resumeRecordingBtn" style="background: #22d97b; border: none; color: white; padding: 6px 16px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: none;">▶ Resume</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- GPS Satellite Map with Boundary Drawing -->
+        <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="font-size: 0.75rem; color: var(--dim);">GPS Map & Boundary</span>
+                <div style="display: flex; gap: 8px;">
+                    <span id="gpsTrailStats" style="font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--dim);">0 pts</span>
+                    <button onclick="clearGpsTrail()" style="background: #1c1c28; border: 1px solid var(--border); color: var(--dim); padding: 2px 8px; border-radius: 4px; font-size: 0.65rem; cursor: pointer;">Clear Trail</button>
+                    <button onclick="toggleBoundaryDraw()" id="boundaryDrawBtn" style="background: #1c1c28; border: 1px solid var(--border); color: var(--text); padding: 2px 8px; border-radius: 4px; font-size: 0.65rem; cursor: pointer;">📍 Draw Boundary</button>
+                    <button onclick="clearBoundary()" id="clearBoundaryBtn" style="background: #1c1c28; border: 1px solid var(--border); color: var(--dim); padding: 2px 8px; border-radius: 4px; font-size: 0.65rem; cursor: pointer; display: none;">✕ Clear</button>
+                </div>
+            </div>
+            <div id="gpsMapContainer" style="position: relative; background: #0a0a10; border-radius: 8px; overflow: hidden; height: 350px;">
+                <!-- Leaflet map will be inserted here -->
+            </div>
+
+            <!-- Coverage Mode Controls -->
+            <div id="coverageControls" style="margin-top: 12px; padding: 12px; background: #1c1c28; border-radius: 8px; display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <span style="font-size: 0.85rem; color: var(--text);">🤖 Autonomous Coverage</span>
+                        <span id="coverageStatus" style="font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--dim); margin-left: 10px;">Ready</span>
+                    </div>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <label style="font-size: 0.7rem; color: var(--dim);">Speed:</label>
+                        <input type="range" id="coverageSpeed" min="20" max="80" value="40" style="width: 60px;">
+                        <span id="coverageSpeedVal" style="font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--accent);">40%</span>
+                        <button onclick="startCoverage()" id="startCoverageBtn" style="background: var(--accent); border: none; color: var(--bg); padding: 6px 16px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">▶ Start Coverage</button>
+                        <button onclick="stopCoverage()" id="stopCoverageBtn" style="background: var(--danger); border: none; color: white; padding: 6px 16px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: none;">⬛ STOP</button>
+                    </div>
+                </div>
+                <div id="boundaryInfo" style="margin-top: 8px; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--dim);">
+                    <!-- Boundary info will be shown here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Camera Feed -->
+        <div class="card" style="margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="font-size: 0.75rem; color: var(--dim);">📷 RealSense Camera</span>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <span id="cameraStats" style="font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--dim);">Waiting...</span>
+                    <button onclick="toggleCamera()" id="cameraToggle" style="background: #1c1c28; border: 1px solid var(--border); color: var(--text); padding: 2px 8px; border-radius: 4px; font-size: 0.65rem; cursor: pointer;">Start Camera</button>
+                </div>
+            </div>
+            <canvas id="cameraCanvas" style="width: 100%; height: 200px; display: block; background: #0a0a10; border-radius: 8px;"></canvas>
+        </div>
+
+        <!-- IMU Data -->
+        <div class="card" style="margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="font-size: 0.75rem; color: var(--dim);">📐 IMU</span>
+                <span id="imuStats" style="font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--dim);">397 Hz</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px;">
+                <div class="stat">
+                    <div class="stat-value" id="ax">0.30</div>
+                    <div class="stat-label">Ax (m/s²)</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="ay">0.56</div>
+                    <div class="stat-label">Ay (m/s²)</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="az">9.62</div>
+                    <div class="stat-label">Az (m/s²)</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="gx">0.00</div>
+                    <div class="stat-label">Gx (rad/s)</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="gy">0.00</div>
+                    <div class="stat-label">Gy (rad/s)</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="gz">0.00</div>
+                    <div class="stat-label">Gz (rad/s)</div>
+                </div>
+            </div>
+            <div style="margin-top: 10px; text-align: center;">
+                <span id="imuStatus" style="font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--accent);">OK</span>
+            </div>
+        </div>
+
+        <!-- GPS Status -->
+        <div class="card" style="margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="font-size: 0.75rem; color: var(--dim);">📍 GPS / GNSS</span>
+                <span id="gpsStats" style="font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--dim);">Position 3D</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px;">
+                <div class="stat">
+                    <div class="stat-value" id="gps-lat">29.6156°</div>
+                    <div class="stat-label">Latitude</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="gps-lon">-82.1618°</div>
+                    <div class="stat-label">Longitude</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="gps-alt">5.3 m</div>
+                    <div class="stat-label">Altitude</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="gps-acc">1.12 m</div>
+                    <div class="stat-label">Accuracy</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="gps-speed">0.0 m/s</div>
+                    <div class="stat-label">Speed</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="gps-heading">-- °</div>
+                    <div class="stat-label">Heading</div>
+                </div>
+            </div>
+            <div style="margin-top: 10px; text-align: center;">
+                <span id="gpsSats">28 Satellites</span> • <span id="gpsRtk">NO RTK</span>
+            </div>
+        </div>
+
+        <!-- System Status -->
+        <div class="card" style="margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="font-size: 0.75rem; color: var(--dim);">💻 Laptop ↔ Jetson</span>
+                <span id="systemStats" style="font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--accent);">EXCELLENT</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px;">
+                <div class="stat">
+                    <div class="stat-value" id="system-rtt">1.1</div>
+                    <div class="stat-label">RTT (ms)</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="system-loss">0.0%</div>
+                    <div class="stat-label">Packet Loss</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="system-rate">19.5</div>
+                    <div class="stat-label">Tel Rate (Hz)</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="system-kbps">381</div>
+                    <div class="stat-label">Kbps</div>
+                </div>
+            </div>
+            <div style="margin-top: 10px; text-align: center;">
+                <span id="system-frames">31 Frames</span> • <span id="system-age">46 RTT (ms)</span>
+            </div>
+        </div>
+
+        <!-- Motor Status -->
+        <div class="card" style="margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="font-size: 0.75rem; color: var(--dim);">🤖 Jetson ↔ Left Motor</span>
+                <span id="leftMotorStats" style="font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--accent);">EXCELLENT</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px;">
+                <div class="stat">
+                    <div class="stat-value" id="left-rtt">18.2</div>
+                    <div class="stat-label">RTT (ms)</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="left-drop">0.0%</div>
+                    <div class="stat-label">Drop Rate</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="left-rate">19.7</div>
+                    <div class="stat-label">Tel Rate (Hz)</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="left-age">100</div>
+                    <div class="stat-label">Tel Age (ms)</div>
+                </div>
+            </div>
+            <div style="margin-top: 10px; text-align: center;">
+                <span id="left-hb-success">100% HB Success</span>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="font-size: 0.75rem; color: var(--dim);">🤖 Jetson ↔ Right Motor</span>
+                <span id="rightMotorStats" style="font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--accent);">GOOD</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px;">
+                <div class="stat">
+                    <div class="stat-value" id="right-rtt">21.3</div>
+                    <div class="stat-label">RTT (ms)</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="right-drop">0.0%</div>
+                    <div class="stat-label">Drop Rate</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="right-rate">19.7</div>
+                    <div class="stat-label">Tel Rate (Hz)</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="right-age">2</div>
+                    <div class="stat-label">Tel Age (ms)</div>
+                </div>
+            </div>
+            <div style="margin-top: 10px; text-align: center;">
+                <span id="right-hb-success">100% HB Success</span>
+            </div>
+        </div>
+
+        <!-- ODrive Motor Limits -->
+        <div class="card" style="margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="font-size: 0.75rem; color: var(--dim);">⚙️ ODrive Motor Limits (from controller)</span>
+                <span id="motorLimitsStatus" style="font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--dim);">IDLE</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px;">
+                <div class="stat">
+                    <div class="stat-value" id="vel-limit">2.10</div>
+                    <div class="stat-label">Vel Limit (t/s)</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="current-limit">30.0</div>
+                    <div class="stat-label">Current Limit (A)</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="accel-limit">2.00</div>
+                    <div class="stat-label">Accel (t/s²)</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="decel-limit">1.00</div>
+                    <div class="stat-label">Decel (t/s²)</div>
+                </div>
+            </div>
+            <div style="margin-top: 10px; text-align: center;">
+                <span id="wheel-info">Wheel: 8.0 in • Wheelbase: 0.30 m • Bus: 40.6 V</span>
+            </div>
+        </div>
+
+        <!-- Velocity Usage -->
+        <div class="card" style="margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="font-size: 0.75rem; color: var(--dim);">📊 Velocity Usage</span>
+                <span id="velUsage" style="font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--dim);">0%</span>
+            </div>
+        </div>
+
+        <script src="/static/app.js"></script>
+    </div>
+</body>
+</html>

@@ -1,0 +1,103 @@
+// FlatBuffer schema for camera frames
+// Use for high-bandwidth video/image data with zero-copy access
+
+namespace onetouch.fb;
+
+enum PixelFormat : byte {
+    Unknown = 0,
+    RGB888 = 1,
+    BGR888 = 2,
+    RGBA8888 = 3,
+    BGRA8888 = 4,
+    Gray8 = 5,
+    Gray16 = 6,
+    YUV420 = 7,
+    YUV422 = 8,
+    RawBayer = 9
+}
+
+enum CompressionType : byte {
+    None = 0,
+    JPEG = 1,
+    PNG = 2,
+    H264 = 3,
+    H265 = 4
+}
+
+table CameraMetadata {
+    exposure_ms: float;
+    gain: float;
+    white_balance: int;
+    focal_length: float;
+    aperture: float;
+    iso: int;
+    auto_exposure: bool;
+    auto_white_balance: bool;
+}
+
+table CameraFrame {
+    camera_id: string;
+    timestamp: long;
+    frame_number: int;
+    width: int;
+    height: int;
+    format: PixelFormat;
+    compression: CompressionType;
+    stride: int;
+    data: [ubyte];              // Image data
+    metadata: CameraMetadata;
+    frame_id: string;           // For transforms
+}
+
+table DepthFrame {
+    camera_id: string;
+    timestamp: long;
+    frame_number: int;
+    width: int;
+    height: int;
+    min_depth: float;
+    max_depth: float;
+    depth_data: [float];        // Depth values in meters
+    frame_id: string;
+}
+
+table PointCloud {
+    source_id: string;
+    timestamp: long;
+    point_count: int;
+    // XYZ interleaved: [x0, y0, z0, x1, y1, z1, ...]
+    points: [float];
+    // RGB interleaved: [r0, g0, b0, r1, g1, b1, ...]
+    colors: [ubyte];
+    // Intensity values
+    intensities: [float];
+    frame_id: string;
+}
+
+// Detection result with bounding box
+table Detection {
+    label: string;
+    confidence: float;
+    class_id: int;
+    // Bounding box (normalized 0-1)
+    box_x: float;
+    box_y: float;
+    box_width: float;
+    box_height: float;
+    // Optional 3D position
+    position_x: float;
+    position_y: float;
+    position_z: float;
+}
+
+table DetectionResult {
+    camera_id: string;
+    timestamp: long;
+    frame_number: int;
+    detections: [Detection];
+    inference_time_ms: float;
+    model_name: string;
+}
+
+root_type CameraFrame;
+

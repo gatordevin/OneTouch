@@ -1,0 +1,178 @@
+syntax = "proto3";
+
+package onetouch;
+
+import "onetouch/common.proto";
+
+option java_package = "com.onetouch.proto";
+option java_outer_classname = "SensorProtos";
+option java_multiple_files = true;
+
+// IMU telemetry message
+message IMUTelemetry {
+    string imu_id = 1;
+    int64 timestamp = 2;
+    
+    // Raw sensor data
+    Vector3 acceleration = 3;       // m/s²
+    Vector3 gyroscope = 4;          // rad/s
+    Vector3 magnetometer = 5;       // µT
+    
+    // Processed orientation
+    Quaternion orientation = 6;
+    EulerAngles euler = 7;
+    
+    // Temperature
+    double temperature = 8;
+    
+    // Calibration status (0-3, 3 = fully calibrated)
+    int32 calibration_status = 9;
+    
+    // Sequence number
+    uint64 sequence = 10;
+}
+
+// LIDAR scan data
+message LidarScan {
+    string lidar_id = 1;
+    int64 timestamp = 2;
+    
+    // Scan parameters
+    float angle_min = 3;        // Start angle (radians)
+    float angle_max = 4;        // End angle (radians)
+    float angle_increment = 5;  // Angular resolution (radians)
+    float range_min = 6;        // Minimum range (meters)
+    float range_max = 7;        // Maximum range (meters)
+    
+    // Scan data (packed arrays for efficiency)
+    repeated float ranges = 8;          // Distance measurements (meters)
+    repeated float intensities = 9;     // Reflectivity (0-1)
+    
+    // For 3D LIDAR
+    repeated float elevations = 10;     // Elevation angles (radians)
+    
+    // Sequence number
+    uint64 sequence = 11;
+}
+
+// Point cloud data
+message PointCloud {
+    string source_id = 1;
+    int64 timestamp = 2;
+    
+    // Point count
+    int32 point_count = 3;
+    
+    // Point data format
+    PointCloudFormat format = 4;
+    
+    // Packed point data (format depends on 'format' field)
+    // XYZ: float32 x,y,z interleaved
+    // XYZRGB: float32 x,y,z + uint8 r,g,b interleaved
+    bytes points = 5;
+    
+    // Optional colors (uint8 r,g,b interleaved)
+    bytes colors = 6;
+    
+    // Optional intensity values
+    bytes intensities = 7;
+    
+    // Frame ID for transform
+    string frame_id = 8;
+}
+
+enum PointCloudFormat {
+    PCL_XYZ = 0;
+    PCL_XYZRGB = 1;
+    PCL_XYZI = 2;       // With intensity
+    PCL_XYZRGBI = 3;    // With RGB and intensity
+}
+
+// GPS/GNSS data
+message GPSTelemetry {
+    string gps_id = 1;
+    int64 timestamp = 2;
+    
+    // Position
+    double latitude = 3;        // Degrees
+    double longitude = 4;       // Degrees
+    double altitude = 5;        // Meters above sea level
+    
+    // Accuracy
+    double horizontal_accuracy = 6;  // Meters
+    double vertical_accuracy = 7;    // Meters
+    
+    // Velocity
+    double speed = 8;           // m/s
+    double course = 9;          // Degrees from north
+    
+    // Fix information
+    GPSFix fix_type = 10;
+    int32 satellite_count = 11;
+    double hdop = 12;           // Horizontal dilution of precision
+    double vdop = 13;           // Vertical dilution of precision
+    
+    // UTC time from GPS
+    int64 utc_time = 14;
+    
+    // Sequence number
+    uint64 sequence = 15;
+}
+
+enum GPSFix {
+    GPS_NO_FIX = 0;
+    GPS_FIX = 1;
+    GPS_DGPS = 2;
+    GPS_RTK_FLOAT = 3;
+    GPS_RTK_FIX = 4;
+}
+
+// Ultrasonic sensor reading
+message UltrasonicReading {
+    string sensor_id = 1;
+    int64 timestamp = 2;
+    double distance = 3;        // Meters
+    bool in_range = 4;
+    uint64 sequence = 5;
+}
+
+// Time-of-Flight sensor reading
+message ToFReading {
+    string sensor_id = 1;
+    int64 timestamp = 2;
+    double distance = 3;        // Meters
+    int32 range_status = 4;     // Validity indicator
+    double signal_rate = 5;
+    double ambient_rate = 6;
+    uint64 sequence = 7;
+}
+
+// Generic analog sensor reading
+message AnalogReading {
+    string sensor_id = 1;
+    int64 timestamp = 2;
+    double value = 3;
+    double voltage = 4;
+    string unit = 5;
+    uint64 sequence = 6;
+}
+
+// Temperature sensor reading
+message TemperatureReading {
+    string sensor_id = 1;
+    int64 timestamp = 2;
+    double celsius = 3;
+    double fahrenheit = 4;
+    uint64 sequence = 5;
+}
+
+// Encoder reading
+message EncoderReading {
+    string encoder_id = 1;
+    int64 timestamp = 2;
+    int64 ticks = 3;            // Raw encoder counts
+    double position = 4;        // Converted position (radians or meters)
+    double velocity = 5;        // Computed velocity
+    uint64 sequence = 6;
+}
+
